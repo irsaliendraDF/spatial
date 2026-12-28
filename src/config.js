@@ -65,8 +65,12 @@ export const CONFIG = {
   Z_OFFSET: -1.2,
   Z_NEAR_CLAMP: -0.3,
   Z_FAR_CLAMP: -2.0,
-  ONE_EURO_MIN_CUTOFF: 3.5,       // aggressive — almost no smoothing lag (was 1.8)
-  ONE_EURO_BETA: 0.25,             // very responsive during motion (was 0.12)
+  // Positions are fractions of the picture, so speeds are small numbers and
+  // beta has to be large before it does anything. At 0.25 the filter never
+  // opened up and behaved as a fixed 3.5 Hz blend: shimmer at rest, lag in
+  // motion. 1.5 with beta 20 is steadier at rest and quicker when moving.
+  ONE_EURO_MIN_CUTOFF: 1.5,
+  ONE_EURO_BETA: 20,
   ONE_EURO_ENABLED: true,
 
   // ---- Objects ----

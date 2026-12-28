@@ -213,7 +213,7 @@ export class SettingsPanel {
     this._slider('Z gain', 'Z_GAIN', 0.1, 3.0, 0.05);
     this._slider('Z offset', 'Z_OFFSET', -2.0, -0.3, 0.05);
     this._slider('One-Euro min cutoff', 'ONE_EURO_MIN_CUTOFF', 0.1, 5, 0.05);
-    this._slider('One-Euro beta', 'ONE_EURO_BETA', 0, 0.5, 0.005);
+    this._slider('One-Euro beta', 'ONE_EURO_BETA', 0, 40, 0.5);
     this._checkbox('One-Euro smoothing enabled', 'ONE_EURO_ENABLED', (on) => this.handTracker?.setSmoothingEnabled(on));
   }
   _renderHybrid() {

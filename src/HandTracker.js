@@ -10,14 +10,21 @@ import { AppState } from './AppState.js';
 import { CONFIG } from './config.js';
 import { HandSmoother } from './utils/OneEuroFilter.js';
 
-// Lower resolution = faster MediaPipe inference + smaller texture upload = less
-// latency on the classifier pipeline. 480x360 is the smallest size that still
-// gives MediaPipe enough signal for reliable hand tracking.
+// 640x480 gives the tracker about 1.8 times the pixels of 480x360 on each
+// hand, which is what steadies the fingertips when the hand is small or far
+// from the camera. 480x360 stays as the fallback.
 const CAMERA_CANDIDATES = [
-  { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } },
   { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+  { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } },
   {},
 ];
+
+// The full model places fingertips more accurately than the lite one and costs
+// more to run. Start on it, measure how many results a second this machine
+// gets, and fall back to the lite model once if it cannot keep up.
+const SPEED_CHECK_AFTER_MS = 4000;   // let the model load and warm up first
+const SPEED_CHECK_WINDOW_MS = 4000;
+const MIN_RESULTS_PER_SEC = 18;
 
 async function acquireStream(video) {
   for (const c of CAMERA_CANDIDATES) {
@@ -49,6 +56,38 @@ export class HandTracker {
       Right: new HandSmoother({ minCutoff: CONFIG.ONE_EURO_MIN_CUTOFF, beta: CONFIG.ONE_EURO_BETA }),
     };
     this._lastSeen = { Left: 0, Right: 0 };
+    this._speed = { firstAt: 0, windowAt: 0, lastAt: 0, count: 0, done: false };
+  }
+
+  // Counts results while the tab is visible. One slow window drops to the
+  // lite model; after that the choice is left alone.
+  _checkSpeed(now) {
+    const s = this._speed;
+    if (s.done) return;
+    // A long gap means the game was paused or off screen, not slow: start the
+    // measurement again.
+    const gap = s.lastAt ? now - s.lastAt : 0;
+    s.lastAt = now;
+    if (document.hidden || gap > 700) { s.windowAt = 0; return; }
+    if (!s.firstAt) { s.firstAt = now; return; }
+    if (now - s.firstAt < SPEED_CHECK_AFTER_MS) return;
+    if (!s.windowAt) { s.windowAt = now; s.count = 0; return; }
+    s.count++;
+    const span = now - s.windowAt;
+    if (span < SPEED_CHECK_WINDOW_MS) return;
+    s.done = true;
+    const rate = s.count / (span / 1000);
+    AppState.camera = AppState.camera || {};
+    AppState.camera.trackingRate = rate;
+    if (rate < MIN_RESULTS_PER_SEC) {
+      try {
+        this.hands.setOptions({ modelComplexity: 0 });
+        AppState.camera.model = 'lite';
+        console.info('[hands] ' + rate.toFixed(1) + ' results a second, switched to the lite model');
+      } catch (err) {
+        console.debug('[hands] could not switch model', err);
+      }
+    }
   }
 
   setSmoothingEnabled(on) {
@@ -74,9 +113,9 @@ export class HandTracker {
     });
     this.hands.setOptions({
       maxNumHands: 2,
-      // Model 0 (lite, ~2MB) is 2-3x faster than model 1 (full, ~6MB) and
-      // sufficient for finger-pose gestures. Drop to 0 for responsiveness.
-      modelComplexity: 0,
+      // Model 1 (full) first; _checkSpeed drops to model 0 (lite) on a
+      // machine that cannot keep up.
+      modelComplexity: 1,
       minDetectionConfidence: 0.55,
       minTrackingConfidence: 0.55,
       selfieMode: false,
@@ -93,6 +132,7 @@ export class HandTracker {
   }
 
   _onResults(res) {
+    this._checkSpeed(performance.now());
     const tSec = performance.now() / 1000;
     const hands = [];
     const seenThisFrame = { Left: false, Right: false };
