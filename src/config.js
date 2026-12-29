@@ -4,6 +4,7 @@ export const CONFIG = {
   // ---- Camera / world ----
   CAMERA_FOV: 55,
   WORLD_DEPTH: -1.2,            // default z where fingertips resolve to
+  FLOOR_Y: -0.45,                // the floor sits below the hands so the grid is seen running away
   VIDEO_PLANE_Z: -50,            // webcam backdrop plane depth (far behind everything)
 
   // ---- Webcam hybrid look ----
@@ -31,7 +32,9 @@ export const CONFIG = {
   POST_BLOOM_ENABLED: true,
   POST_CHROMATIC_ENABLED: false,  // off by default — small perf win + cleaner look
   POST_GRAIN_ENABLED: false,      // off by default — can re-enable in Settings > Post
-  SHADOWS_ENABLED: false,         // shadow maps are a significant GPU cost; off by default
+  // Shadows on the floor are the strongest cue for where a shape sits in depth.
+  // They cost a second render of the drawing, so slower machines go without.
+  SHADOWS_ENABLED: (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4) >= 8,
 
   // ---- Gesture detection ----
   GESTURE_STABLE_FRAMES: 2,         // start firing faster (was 3)

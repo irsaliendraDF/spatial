@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { AppState } from '../AppState.js';
-import { buildBrushMaterial } from './BrushPresets.js';
+import { castsShadow, buildBrushMaterial } from './BrushPresets.js';
 import { worldFromLandmark } from './DepthMapper.js';
 import { L } from '../gestures/gestureDefs.js';
 
@@ -151,7 +151,7 @@ export class StrokeEngine {
     const { material, bloom, decorate } = buildBrushMaterial(presetName, colorHex);
 
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-    mesh.castShadow = false;
+    mesh.castShadow = castsShadow(material);
     mesh.receiveShadow = false;
     if (bloom && this.sceneMgr) this.sceneMgr.markBloom(mesh);
     AppState.stageGroup.add(mesh);

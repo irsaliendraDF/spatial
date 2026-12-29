@@ -32,7 +32,7 @@ export class SceneManager {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = CONFIG.SHADOWS_ENABLED;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;    // cheaper than PCFSoft
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(CONFIG.CAMERA_FOV, w / h, 0.1, 200);

@@ -19,8 +19,8 @@ export class ObjectSpawner {
     this.objects = [];      // spawned meshes/groups (user content)
     this.ghost = null;      // translucent preview mesh
 
-    // Invisible spawn plane at y=0 for raycasting
-    this.spawnPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    // Invisible spawn plane at the floor, for raycasting
+    this.spawnPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -CONFIG.FLOOR_Y);
 
     bus.on('GUN_SHAPE', (e) => this._onAim(e));
     bus.on('THUMBS_UP', (e) => this._onCommit(e));
@@ -56,7 +56,8 @@ export class ObjectSpawner {
     const dir = evt.direction.clone().normalize();
     const hit = new THREE.Vector3();
     const ray = new THREE.Ray(origin, dir);
-    if (!ray.intersectPlane(this.spawnPlane, hit)) {
+    const onFloor = !!ray.intersectPlane(this.spawnPlane, hit);
+    if (!onFloor) {
       // ray parallel to floor — drop ghost 1m ahead along the ray
       hit.copy(origin).add(dir.multiplyScalar(1));
     }
@@ -64,7 +65,9 @@ export class ObjectSpawner {
     if (hit.length() > 10) hit.setLength(8);
 
     if (!this.ghost) this._makeGhost(hit);
-    else this.ghost.position.copy(hit);
+    // Rest the shape on the floor instead of sinking its middle into it.
+    if (onFloor) hit.y += this._lift || 0;
+    this.ghost.position.copy(hit);
   }
 
   _makeGhost(pos) {
@@ -78,6 +81,7 @@ export class ObjectSpawner {
         o.material.depthWrite = false;
       }
     });
+    this._lift = -new THREE.Box3().setFromObject(g).min.y;
     g.position.copy(pos);
     g.userData.isGhost = true;
     AppState.stageGroup.add(g);

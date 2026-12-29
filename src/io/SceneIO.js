@@ -12,7 +12,7 @@ import { openDB } from 'idb';
 import { CONFIG } from '../config.js';
 import { AppState } from '../AppState.js';
 import { templateById } from '../objects/ObjectLibrary.js';
-import { buildBrushMaterial } from '../drawing/BrushPresets.js';
+import { castsShadow, buildBrushMaterial } from '../drawing/BrushPresets.js';
 
 const DB_NAME = 'spatial-scenes';
 const STORE = 'slots';
@@ -104,6 +104,7 @@ export class SceneIO {
       const geo = new THREE.TubeGeometry(curve, Math.max(8, pts3.length), s.radius, 6, false);
       const { material, bloom, decorate } = buildBrushMaterial(s.brush, s.colorHex);
       const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = castsShadow(material);
       if (bloom) this.sceneMgr.markBloom(mesh);
       AppState.stageGroup.add(mesh);
       if (decorate) decorate(mesh, { points: pts3, radius: s.radius }, this.sceneMgr);

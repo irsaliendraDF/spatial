@@ -1,5 +1,5 @@
 // Physics — lightweight cannon-es wrapper. Disabled unless CONFIG.PHYSICS_ENABLED.
-// Objects get dynamic bodies; strokes are never added. A static floor at y=0
+// Objects get dynamic bodies; strokes are never added. A static floor at CONFIG.FLOOR_Y
 // catches them. Grabbing disables gravity on the grabbed object by setting mass=0.
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
@@ -15,6 +15,7 @@ export class PhysicsWorld {
     const floor = new CANNON.Body({ mass: 0, material: floorMat });
     floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    floor.position.y = CONFIG.FLOOR_Y;
     this.world.addBody(floor);
 
     this.bodies = new Map();   // mesh.uuid -> body

@@ -225,6 +225,11 @@ function buildSparkleCluster(stroke, colorHex) {
   return points;
 }
 
+// Light trails (the additive brushes) are light, so they cast no shadow.
+export function castsShadow(material) {
+  return material.blending !== THREE.AdditiveBlending && !material.transparent;
+}
+
 export function buildBrushMaterial(presetName, colorHex) {
   const col = new THREE.Color(colorHex);
   switch (presetName) {
@@ -261,8 +266,11 @@ export function buildBrushMaterial(presetName, colorHex) {
 
     case 'neon':
       return {
-        material: new THREE.MeshBasicMaterial({
-          color: col, toneMapped: false,
+        // Lit as well as glowing, so the tube reads as round, not as a flat line.
+        material: new THREE.MeshStandardMaterial({
+          color: col.clone().multiplyScalar(0.55),
+          emissive: col, emissiveIntensity: 0.7,
+          roughness: 0.3, metalness: 0.0, toneMapped: false,
         }),
         bloom: true,
       };

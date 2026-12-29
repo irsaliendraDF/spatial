@@ -6,7 +6,7 @@
 // around, so redo survives across non-trivial operations.
 import * as THREE from 'three';
 import { AppState } from '../AppState.js';
-import { buildBrushMaterial } from '../drawing/BrushPresets.js';
+import { castsShadow, buildBrushMaterial } from '../drawing/BrushPresets.js';
 import { templateById } from '../objects/ObjectLibrary.js';
 
 export class UndoStack {
@@ -68,6 +68,7 @@ export class UndoStack {
         const geo = new THREE.TubeGeometry(curve, Math.max(8, pts3.length), d.radius, 6, false);
         const { material, bloom, decorate } = buildBrushMaterial(d.brush, d.colorHex);
         const mesh = new THREE.Mesh(geo, material);
+        mesh.castShadow = castsShadow(material);
         if (bloom) this.sceneMgr.markBloom(mesh);
         AppState.stageGroup.add(mesh);
         if (decorate) decorate(mesh, { points: pts3, radius: d.radius }, this.sceneMgr);

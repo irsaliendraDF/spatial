@@ -29,7 +29,7 @@ export class HybridStage {
     const geo = new THREE.CircleGeometry(16, 64);
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        uGridColor: { value: new THREE.Color(0x5ab8ff) },
+        uGridColor: { value: new THREE.Color(0x7fd0ff) },
         uBaseColor: { value: new THREE.Color(0x06101b) },
         uOpacity:   { value: CONFIG.GRID_OPACITY },
         uFadeRadius:{ value: 8.0 },
@@ -52,15 +52,16 @@ export class HybridStage {
           float r = length(vPos);
           // grid lines at 0.25m spacing, thin
           vec2 g = abs(fract(vPos * 4.0) - 0.5);
-          float line = step(min(g.x, g.y), 0.03);
+          float line = step(min(g.x, g.y), 0.018);
           // heavier line every 1m
           vec2 g2 = abs(fract(vPos * 1.0) - 0.5);
-          float line2 = step(min(g2.x, g2.y), 0.012);
+          float line2 = step(min(g2.x, g2.y), 0.009);
           float grid = max(line * 0.5, line2);
           // radial fade — opaque until ~6m, ramps to 0 at uFadeRadius
           float fade = 1.0 - smoothstep(uFadeRadius - 3.0, uFadeRadius, r);
           vec3 col = mix(uBaseColor, uGridColor, grid);
-          gl_FragColor = vec4(col, uOpacity * fade);
+          // Mostly lines: the floor must not darken the camera picture behind it.
+          gl_FragColor = vec4(col, uOpacity * fade * (0.2 + 1.6 * grid));
         }
       `,
       transparent: true,
@@ -69,9 +70,21 @@ export class HybridStage {
     });
     this.ground = new THREE.Mesh(geo, mat);
     this.ground.rotation.x = -Math.PI / 2;
-    this.ground.position.y = 0;
-    this.ground.receiveShadow = true;
+    this.ground.position.y = CONFIG.FLOOR_Y;
     this.group.add(this.ground);
+
+    // The grid is a custom shader and cannot take shadows, so a second,
+    // otherwise invisible sheet just above it shows only the shadows.
+    if (CONFIG.SHADOWS_ENABLED) {
+      this.shadowCatcher = new THREE.Mesh(
+        new THREE.CircleGeometry(6, 48),
+        new THREE.ShadowMaterial({ opacity: 0.55, depthWrite: false }),
+      );
+      this.shadowCatcher.rotation.x = -Math.PI / 2;
+      this.shadowCatcher.position.y = CONFIG.FLOOR_Y + 0.002;
+      this.shadowCatcher.receiveShadow = true;
+      this.group.add(this.shadowCatcher);
+    }
   }
 
   _buildLights() {
@@ -79,14 +92,18 @@ export class HybridStage {
     this.group.add(this.hemi);
 
     this.key = new THREE.DirectionalLight(0xffffff, CONFIG.KEY_LIGHT_INTENSITY);
-    this.key.position.set(3, 5, 2);
+    this.key.position.set(1.2, 5, 1.2);   // high and slightly behind you, so shadows fall under the shape
     this.key.castShadow = CONFIG.SHADOWS_ENABLED;
     if (CONFIG.SHADOWS_ENABLED) {
-      this.key.shadow.mapSize.set(512, 512);     // was 1024 — halved for perf
-      this.key.shadow.camera.left = -5;
-      this.key.shadow.camera.right = 5;
-      this.key.shadow.camera.top = 5;
-      this.key.shadow.camera.bottom = -5;
+      this.key.shadow.mapSize.set(1024, 1024);
+      this.key.shadow.camera.left = -3;
+      this.key.shadow.camera.right = 3;
+      this.key.shadow.camera.top = 3;
+      this.key.shadow.camera.bottom = -3;
+      this.key.shadow.bias = -0.0015;
+      this.key.shadow.radius = 4;
+      this.key.target.position.set(0, CONFIG.FLOOR_Y, -1.2);
+      this.group.add(this.key.target);
       this.key.shadow.camera.near = 0.1;
       this.key.shadow.camera.far = 20;
     }

@@ -29,7 +29,7 @@ import { HUD } from './ui/HUD.js';
 import { ColorWheel } from './ui/ColorWheel.js';
 import { ModeToggle } from './ui/ModeToggle.js';
 import { SettingsPanel, loadPersistedSettings } from './ui/SettingsPanel.js';
-import { BRUSH_LIST } from './drawing/BrushPresets.js';
+import { BRUSH_LIST, buildBrushMaterial } from './drawing/BrushPresets.js';
 import { LIBRARY } from './objects/ObjectLibrary.js';
 
 window.AppState = AppState;   // debugging
@@ -172,6 +172,26 @@ async function main() {
     const n = parseInt(e.key, 10);
     if (Number.isInteger(n) && n >= 1 && n <= LIBRARY.length) spawner.setLibraryIndex(n - 1);
   });
+
+  // --- no-camera preview: add ?demo to the address to see a sample scene ---
+  if (new URLSearchParams(location.search).has('demo')) {
+    const curve = new THREE.CatmullRomCurve3([[-0.5, -0.1, -1.3], [-0.2, 0.25, -1.0], [0.15, 0.0, -1.5], [0.4, 0.2, -1.1], [0.1, -0.15, -0.9]].map(p => new THREE.Vector3(...p)));
+    for (const [brush, color, dx] of [['neon', 0xff7a3d, 0], ['metallic', 0x9d7bff, 0.25]]) {
+      const { material, bloom } = buildBrushMaterial(brush, color);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.022, 10, false), material);
+      tube.position.x = dx; tube.position.z = -dx;
+      tube.castShadow = true;
+      if (bloom) sceneMgr.markBloom(tube);
+      AppState.stageGroup.add(tube);
+    }
+    [[0, -0.55, -1.4], [2, 0.6, -1.9], [3, -0.1, -2.4]].forEach(([i, x, z]) => {
+      const o = LIBRARY[i].build();
+      const lift = -new THREE.Box3().setFromObject(o).min.y;
+      o.position.set(x, CONFIG.FLOOR_Y + lift, z);
+      o.traverse(n => { if (n.isMesh) n.castShadow = true; });
+      AppState.stageGroup.add(o);
+    });
+  }
 
   // --- render loop ---
   let lastT = performance.now();
