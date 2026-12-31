@@ -14,9 +14,10 @@
 // spawner.clearGhost() when leaving object mode so a stale ghost doesn't linger.
 import { CONFIG } from '../config.js';
 
-const DRAW_GESTURES = ['POINT_DRAW', 'PINCH_DRAW', 'OPEN_PALM_ERASE', 'L_SHAPE'];
-const OBJECT_GESTURES = ['GUN_SHAPE', 'THUMBS_UP', 'PEACE', 'PEACE_BOTH',
-                         'TWO_HAND_PINCH_GRAB', 'TWO_HAND_PINCH_RELEASE'];
+const DRAW_GESTURES = ['POINT_DRAW', 'PINCH_DRAW', 'L_SHAPE'];
+const OBJECT_GESTURES = ['GUN_SHAPE', 'THUMBS_UP'];
+// These work in every mode: swipe to clear, peace sign for the next one in the row.
+const ALWAYS = ['OPEN_PALM_ERASE', 'PEACE'];
 
 export class ModeToggle {
   constructor({ spawner } = {}) {
@@ -62,5 +63,6 @@ export class ModeToggle {
     } else {
       for (const g of [...DRAW_GESTURES, ...OBJECT_GESTURES]) on(g, true);
     }
+    for (const g of ALWAYS) on(g, true);
   }
 }

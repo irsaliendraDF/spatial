@@ -40,10 +40,10 @@ export const CONFIG = {
   GESTURE_STABLE_FRAMES: 2,         // start firing faster (was 3)
   GESTURE_MISS_GRACE: 12,            // tolerate longer dropouts (was 7)
   GESTURE_CONFIDENCE_MIN: 0.5,
-  TWO_HAND_STABILITY_FRAMES: 6,
-  TWO_HAND_CONFIDENCE_MIN: 0.75,
+  TWO_HAND_STABILITY_FRAMES: 3,
+  TWO_HAND_CONFIDENCE_MIN: 0.5,
   PINCH_DIST: 0.055,
-  CLAP_DIST: 0.08,
+  CLAP_DIST: 0.2,
   CLAP_VELOCITY: 0.5,
 
   // Per-gesture stability override (set by SettingsPanel)

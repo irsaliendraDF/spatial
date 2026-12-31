@@ -137,13 +137,25 @@ export class HandTracker {
     const hands = [];
     const seenThisFrame = { Left: false, Right: false };
 
+    // Name each hand. The model sometimes calls both hands 'Left' or both
+    // 'Right'; the two were then treated as one hand and nothing that needs
+    // two hands could work. When that happens they are named by side instead.
+    const count = res.multiHandLandmarks ? res.multiHandLandmarks.length : 0;
+    const names = [];
+    for (let i = 0; i < count; i++) {
+      const handedness = res.multiHandedness?.[i]?.label || 'Right';
+      names.push(AppState.mirror ? (handedness === 'Left' ? 'Right' : 'Left') : handedness);
+    }
+    if (count === 2 && names[0] === names[1]) {
+      const firstIsLeft = res.multiHandLandmarks[0][0].x < res.multiHandLandmarks[1][0].x;
+      names[0] = firstIsLeft ? 'Left' : 'Right';
+      names[1] = firstIsLeft ? 'Right' : 'Left';
+    }
+
     if (res.multiHandLandmarks) {
       for (let i = 0; i < res.multiHandLandmarks.length; i++) {
         const raw = res.multiHandLandmarks[i];
-        const handedness = res.multiHandedness?.[i]?.label || 'Right';
-        const hand = AppState.mirror
-          ? (handedness === 'Left' ? 'Right' : 'Left')
-          : handedness;
+        const hand = names[i];
         seenThisFrame[hand] = true;
 
         const lastSeen = this._lastSeen[hand];

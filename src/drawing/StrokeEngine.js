@@ -46,6 +46,8 @@ export class StrokeEngine {
       this._paused = true;
       this._endStroke(false);         // false = keep the stroke, add sparkle
     });
+    // Two hands taking hold of the drawing drops any line that had just begun.
+    bus.on('TWO_HAND_PINCH_GRAB', () => this.cancel());
     // Release the dead-man on any non-FIST event
     bus.on('*', (e) => { if (e.name !== 'FIST') this._paused = false; });
 
@@ -55,6 +57,9 @@ export class StrokeEngine {
     // assume the new position is real and resync.
     this._jumpRejections = 0;
   }
+
+  // Drop the line being drawn, if there is one, without keeping it.
+  cancel() { if (this.active) this._endStroke(true); }
 
   // Called every animation frame. If a stroke is active, reads the current
   // landmarks directly and streams points.

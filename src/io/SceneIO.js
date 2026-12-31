@@ -39,6 +39,7 @@ export class SceneIO {
       brush: s.brush,
       colorHex: s.colorHex,
       radius: s.radius,
+      xf: (s.mesh.updateMatrix(), s.mesh.matrix.toArray()),   // where it was moved, turned or resized to
     }));
     const objects = this.spawner.getObjects().map(o => ({
       templateId: o.userData.templateId,
@@ -106,6 +107,7 @@ export class SceneIO {
       const mesh = new THREE.Mesh(geo, material);
       mesh.castShadow = castsShadow(material);
       if (bloom) this.sceneMgr.markBloom(mesh);
+      if (s.xf) new THREE.Matrix4().fromArray(s.xf).decompose(mesh.position, mesh.quaternion, mesh.scale);
       AppState.stageGroup.add(mesh);
       if (decorate) decorate(mesh, { points: pts3, radius: s.radius }, this.sceneMgr);
       this.strokeStore.add({

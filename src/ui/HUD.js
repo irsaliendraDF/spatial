@@ -1,11 +1,12 @@
-// HUD — updates the DOM panels each frame from AppState + current gesture.
-// Top-left: active gesture + confidence bar + fps/hands
-// Top-right: tool interpretation + brush label + color swatch
-// Bottom-center: object library strip (rebuilt on init, refreshed on cycle)
-// Bottom-right: strokes/objects/undo/redo counts
+// HUD: the small panels around the screen, refreshed every frame.
+// Top left: the hand pose being read. Top right: what the hand is doing, what
+// you are drawing with and the colour. Bottom middle: the row you pick from,
+// which is what you draw with (sparkles, flowers and so on), or the shapes
+// when the mode is set to shapes. Bottom right: counts.
 import { CONFIG } from '../config.js';
 import { AppState } from '../AppState.js';
 import { LIBRARY } from '../objects/ObjectLibrary.js';
+import { BRUSH_LIST, BRUSH_LABELS } from '../drawing/BrushPresets.js';
 
 export class HUD {
   constructor() {
@@ -25,16 +26,29 @@ export class HUD {
     this.saveToast = document.getElementById('save-toast');
 
     this.visible = true;
-    this._buildLibrary();
+    this.onPick = null;      // set by main: called with the number of the slot picked
+    this._barKey = null;
+    this._buildBar();
   }
 
-  _buildLibrary() {
+  _showsShapes() { return CONFIG.FOCUS_MODE === 'object'; }
+
+  _buildBar() {
+    const shapes = this._showsShapes();
+    this._barKey = shapes ? 'shapes' : 'styles';
+    const names = shapes ? LIBRARY.map(t => t.name) : BRUSH_LIST.map(b => BRUSH_LABELS[b] || b);
     this.libEl.innerHTML = '';
-    LIBRARY.forEach((t, i) => {
-      const el = document.createElement('div');
+    const cap = document.createElement('div');
+    cap.className = 'cap';
+    cap.textContent = shapes ? 'place a' : 'draw with';
+    this.libEl.appendChild(cap);
+    names.forEach((name, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = 'slot';
       el.dataset.index = i;
-      el.innerHTML = `<span class="num">${i + 1}</span><span>${t.name}</span>`;
+      el.innerHTML = `<span class="num">${i + 1}</span><span>${name}</span>`;
+      el.addEventListener('click', () => { el.blur(); this.onPick?.(i); });
       this.libEl.appendChild(el);
     });
   }
@@ -54,7 +68,6 @@ export class HUD {
 
   // Per-frame refresh.
   update() {
-    // Gesture + confidence
     const events = AppState.gestureEvents;
     let primary = null;
     for (const e of events) {
@@ -64,29 +77,34 @@ export class HUD {
       this.gestureEl.textContent = `${primary.name} · ${primary.hand}`;
       this.confEl.style.width = `${Math.round(primary.confidence * 100)}%`;
     } else {
-      this.gestureEl.textContent = '—';
+      this.gestureEl.textContent = '';
       this.confEl.style.width = '0%';
     }
 
     this.fpsEl.textContent = AppState.fps.toFixed(0);
     this.handsEl.textContent = String(AppState.handsDetected.length);
 
-    // Tool label: inferred from current gesture
     this.toolEl.textContent = this._toolFromGesture(primary);
-    this.brushEl.textContent = CONFIG.BRUSH_PRESET;
+    this.brushEl.textContent = this._styleName();
     this.swatchEl.style.background = '#' + CONFIG.BRUSH_COLOR.toString(16).padStart(6, '0');
 
-    // Counts
     this.strokeEl.textContent = String(AppState.strokeCount);
     this.objectEl.textContent = String(AppState.objectCount);
     this.undoEl.textContent = String(AppState.undoDepth);
     this.redoEl.textContent = String(AppState.redoDepth);
 
-    // Library highlight
-    const active = CONFIG.OBJECT_LIBRARY_INDEX;
-    [...this.libEl.children].forEach((el, i) => {
+    // The row follows the mode, and lights up the one in use.
+    if ((this._showsShapes() ? 'shapes' : 'styles') !== this._barKey) this._buildBar();
+    const active = this._showsShapes()
+      ? CONFIG.OBJECT_LIBRARY_INDEX
+      : BRUSH_LIST.indexOf(CONFIG.BRUSH_PRESET);
+    this.libEl.querySelectorAll('.slot').forEach((el, i) => {
       el.classList.toggle('active', i === active);
     });
+  }
+
+  _styleName() {
+    return (BRUSH_LABELS[CONFIG.BRUSH_PRESET] || CONFIG.BRUSH_PRESET).toLowerCase();
   }
 
   _toolFromGesture(evt) {
@@ -94,23 +112,23 @@ export class HUD {
     switch (evt.name) {
       case 'POINT_DRAW':
       case 'PINCH_DRAW':
-        return `Drawing — ${CONFIG.BRUSH_PRESET}`;
+        return `Drawing with ${this._styleName()}`;
       case 'GUN_SHAPE':
-        return `Aiming — ${LIBRARY[CONFIG.OBJECT_LIBRARY_INDEX].name}`;
+        return `Aiming a ${LIBRARY[CONFIG.OBJECT_LIBRARY_INDEX].name.toLowerCase()}`;
       case 'OPEN_PALM_ERASE':
-        return 'Erasing';
+        return 'Swipe to clear';
       case 'FIST':
-        return 'Paused (dead-man)';
+        return 'Paused';
       case 'THUMBS_UP':
         return 'Confirm';
       case 'L_SHAPE':
-        return 'Color wheel';
+        return 'Colour wheel';
       case 'PEACE':
-        return 'Library cycle';
+        return 'Next one in the row';
       case 'TWO_HAND_PINCH_GRAB':
-        return 'Grab / rotate / scale';
+        return 'Move, turn, resize';
       case 'TWO_HAND_FRAME':
-        return 'Frame capture';
+        return 'Screenshot';
       default:
         return evt.name;
     }

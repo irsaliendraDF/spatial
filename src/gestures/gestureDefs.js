@@ -91,8 +91,9 @@ export const GESTURES = {
 
   OPEN_PALM_ERASE: (f) => {
     const all5 = f.fingers.thumb && f.fingers.index && f.fingers.middle && f.fingers.ring && f.fingers.pinky;
-    return all5 && f.palmFacesCamera
-      ? { match: true, confidence: 0.88 } : { match: false, confidence: 0 };
+    // Which way the palm faces is not asked: that test read one hand as
+    // facing the camera and the other as facing away.
+    return all5 ? { match: true, confidence: 0.88 } : { match: false, confidence: 0 };
   },
 
   FIST: (f) => {

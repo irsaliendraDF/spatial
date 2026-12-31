@@ -24,8 +24,6 @@ export class ObjectSpawner {
 
     bus.on('GUN_SHAPE', (e) => this._onAim(e));
     bus.on('THUMBS_UP', (e) => this._onCommit(e));
-    bus.on('PEACE', () => this._cycleLibrary(+1));
-    bus.on('PEACE_BOTH', () => this._cycleLibrary(-1));
   }
 
   getObjects() { return this.objects; }

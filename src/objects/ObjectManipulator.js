@@ -24,8 +24,9 @@ function closestObject(objects, point, radius) {
 }
 
 export class ObjectManipulator {
-  constructor({ spawner, physics, bus }) {
+  constructor({ spawner, physics, bus, strokeStore }) {
     this.spawner = spawner;
+    this.strokeStore = strokeStore;
     this.physics = physics;
     this.bus = bus;
     this.grab = null;      // { mesh, startPos, startQuat, startScale, startMid, startVec, startDist }
@@ -41,7 +42,18 @@ export class ObjectManipulator {
 
     if (!this.grab) {
       const mesh = closestObject(this.spawner.getObjects(), mid, CONFIG.GRAB_RADIUS_M);
-      if (!mesh) return;
+      if (!mesh) {
+        // No shape within reach: the two hands take hold of the whole drawing.
+        const strokes = this.strokeStore ? this.strokeStore.strokes : [];
+        if (!strokes.length) return;
+        this.grab = {
+          drawing: strokes.map(s => { s.mesh.updateMatrix(); return { mesh: s.mesh, start: s.mesh.matrix.clone() }; }),
+          startMid: mid.clone(),
+          startVec: vec.clone().normalize(),
+          startDist: dist,
+        };
+        return;
+      }
       this.grab = {
         mesh,
         startPos: mesh.position.clone(),
@@ -57,6 +69,27 @@ export class ObjectManipulator {
 
     // continuous update
     const g = this.grab;
+
+    if (g.drawing) {
+      // Everything follows the point between the hands, turns as the hands
+      // turn about each other, and grows or shrinks as they move apart or together.
+      const curVec = vec.clone().normalize();
+      const turn = new THREE.Quaternion();
+      if (Math.acos(THREE.MathUtils.clamp(g.startVec.dot(curVec), -1, 1)) > THREE.MathUtils.degToRad(CONFIG.GRAB_ROT_DEADZONE_DEG)) {
+        turn.setFromUnitVectors(g.startVec, curVec);
+      }
+      const size = THREE.MathUtils.clamp(dist / Math.max(0.001, g.startDist), 0.25, 4.0);
+      const m = new THREE.Matrix4().makeTranslation(mid.x, mid.y, mid.z)
+        .multiply(new THREE.Matrix4().makeRotationFromQuaternion(turn))
+        .multiply(new THREE.Matrix4().makeScale(size, size, size))
+        .multiply(new THREE.Matrix4().makeTranslation(-g.startMid.x, -g.startMid.y, -g.startMid.z));
+      for (const it of g.drawing) {
+        if (!it.mesh.parent) continue;   // cleared or undone while held
+        new THREE.Matrix4().multiplyMatrices(m, it.start).decompose(it.mesh.position, it.mesh.quaternion, it.mesh.scale);
+      }
+      return;
+    }
+
     const mesh = g.mesh;
 
     // --- translate with deadzone ---
@@ -88,6 +121,7 @@ export class ObjectManipulator {
 
   _release() {
     if (!this.grab) return;
+    if (this.grab.drawing) { this.grab = null; return; }
     const mesh = this.grab.mesh;
 
     // Snap at release (not during — less jittery)

@@ -201,8 +201,8 @@ export class GestureDetector {
     const twoReady = L_ && R_ && this.twoHand.bothStable >= CONFIG.TWO_HAND_STABILITY_FRAMES;
     if (twoReady) {
       const fl = L_.f, fr = R_.f;
-      const leftPinch = fl.pinchDist < 0.07;
-      const rightPinch = fr.pinchDist < 0.07;
+      const leftPinch = fl.pinchDist < 0.08;
+      const rightPinch = fr.pinchDist < 0.08;
       const handDist = fl.palmWorld.distanceTo(fr.palmWorld);
       const midpoint = fl.pinchMid.clone().add(fr.pinchMid).multiplyScalar(0.5);
 
@@ -294,6 +294,14 @@ export class GestureDetector {
       this.twoHand.lastMidDistT = now;
     }
 
+    // Both hands pinching is the hold that moves the drawing, never two hands
+    // drawing, so no line starts from it.
+    if (L_ && R_ && L_.f.pinchDist < 0.08 && R_.f.pinchDist < 0.08) {
+      for (let i = events.length - 1; i >= 0; i--) {
+        if (events[i].name === 'PINCH_DRAW' || events[i].name === 'POINT_DRAW') events.splice(i, 1);
+      }
+    }
+
     // publish for HUD / debug
     AppState.gestureEvents = events.slice();
 
@@ -342,7 +350,7 @@ export class GestureDetector {
   }
   _extraFor(name, f) {
     if (name === 'PINCH_DRAW') return { pinchDist: f.pinchDist };
-    if (name === 'OPEN_PALM_ERASE') return { palmPos: f.palmWorld.clone() };
+    if (name === 'OPEN_PALM_ERASE') return { palmPos: f.palmWorld.clone(), palm2D: f.palm2D };
     return {};
   }
 }
